@@ -61,8 +61,10 @@ export async function initialize(): Promise<void> {
   const { default: userModel } = await import('../users/user.model');
   db.User = userModel(sequelize);
 
-  // Sync models with database
-  await sequelize.sync({ alter: true });
+  // Create missing tables. Altering existing ones on every start is off by
+  // default: it fails on TiDB ("can't change column constraint (UNIQUE KEY)")
+  // and is risky in production. Set DB_SYNC_ALTER=true locally if you change a model.
+  await sequelize.sync({ alter: process.env.DB_SYNC_ALTER === 'true' });
 
   console.log('✅ Database initialized and models synced');
 }
