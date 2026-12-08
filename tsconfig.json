@@ -2,27 +2,22 @@
   "compilerOptions": {
     "target": "ES2020",
     "module": "commonjs",
-    "lib": ["ES2020"],
+    "lib": [
+      "ES2020"
+    ],
     "outDir": "./dist",
     "rootDir": "./src",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
-    "resolveJsonModule": true,
-    "ignoreDeprecations": "6.0",
-    "baseUrl": "./src",
-    "paths": {
-      "_helpers/*": ["_helpers/*"],
-      "_middleware/*": ["_middleware/*"],
-      "users/*": ["users/*"]
-    }
+    "resolveJsonModule": true
   },
-<<<<<<< HEAD
-  "include": ["src/**/*"],
-  "exclude": ["node_modules", "dist"]
-=======
-  "include":  ["src/**/*"],
-  "exclude":  ["node_modules", "dist"]
->>>>>>> 151959f40d49d087b4f00462d27705431722ef55
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
 }
