@@ -18,10 +18,16 @@ async function getAll(): Promise<User[]> {
 }
 
 async function getById(id: number): Promise<User> {
-  return await getUser(id);
+  // Default scope: never return the password hash.
+  const user = await db.User.findByPk(id);
+  if (!user) throw 'User not found';
+  return user;
 }
 
-async function create(params: UserCreationAttributes & { password: string }): Promise<void> {
+async function create(
+  params: UserCreationAttributes & { password: string },
+  { asAdmin = false }: { asAdmin?: boolean } = {}
+): Promise<void> {
   
   const existingUser = await db.User.findOne({ where: { email: params.email } });
   if (existingUser) {
@@ -35,7 +41,11 @@ async function create(params: UserCreationAttributes & { password: string }): Pr
   await db.User.create({
     ...params,
     passwordHash,
-    role: params.role || Role.User, 
+    // Admins choose the role. Public sign-ups get User, except the very first
+    // account, which becomes Admin so the app always has one.
+    role: asAdmin
+      ? params.role || Role.User
+      : (await db.User.count()) === 0 ? Role.Admin : Role.User,
   } as UserCreationAttributes);
 }
 

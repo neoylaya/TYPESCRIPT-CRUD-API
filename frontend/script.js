@@ -144,6 +144,26 @@ function showPage(id) {
 window.addEventListener("hashchange", handleRouting);
 
 /* ========================
+   API HELPER
+======================== */
+
+// Sends the login token with every API call. If the server says the session is
+// no longer valid (401), the user is logged out.
+async function apiFetch(url, options = {}) {
+  const saved = JSON.parse(localStorage.getItem("auth_user") || "null");
+  const headers = { ...(options.headers || {}) };
+  if (saved && saved.token) headers.Authorization = `Bearer ${saved.token}`;
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401 && saved) {
+    localStorage.removeItem("auth_user");
+    setAuthState(false);
+    showToast("Your session expired. Please log in again.", "secondary");
+    navigateTo("#/login");
+  }
+  return res;
+}
+
+/* ========================
    AUTH STATE
 ======================== */
 
@@ -168,6 +188,7 @@ function setAuthState(isAuth, user = null) {
 }
 
 function logout() {
+  localStorage.removeItem("auth_user");
   localStorage.removeItem("auth_token");
   setAuthState(false);
   showToast("Logged out successfully.", "secondary");
@@ -195,7 +216,7 @@ document.getElementById("reg-form").addEventListener("submit", async function (e
   };
 
   try {
-    const res  = await fetch("/users", {
+    const res  = await apiFetch("/users", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify(body)
@@ -232,7 +253,7 @@ document.getElementById("login-form").addEventListener("submit", async function 
   const err   = document.getElementById("login-error");
 
   try {
-    const res  = await fetch("/users/authenticate", {
+    const res  = await apiFetch("/users/authenticate", {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
       body:    JSON.stringify({ email, password: pw })
@@ -286,7 +307,7 @@ document.getElementById("edit-profile-el").addEventListener("submit", async func
   const err   = document.getElementById("edit-profile-error");
 
   try {
-    const res = await fetch(`/users/${currentUser.id}`, {
+    const res = await apiFetch(`/users/${currentUser.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -322,7 +343,7 @@ document.getElementById("edit-profile-el").addEventListener("submit", async func
 
 async function renderAccountsList() {
   try {
-    const res   = await fetch("/users");
+    const res   = await apiFetch("/users");
     const users = await res.json();
     const tbody = document.getElementById("acc-list");
     tbody.innerHTML = "";
@@ -393,7 +414,7 @@ document.getElementById("acc-form-el").addEventListener("submit", async function
   try {
     // Edit existing
     if (editingAccId) {
-      const res  = await fetch(`/users/${editingAccId}`, {
+      const res  = await apiFetch(`/users/${editingAccId}`, {
         method:  "PUT",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify(body)
@@ -406,7 +427,7 @@ document.getElementById("acc-form-el").addEventListener("submit", async function
       body.title           = "Mr";
       body.password        = pw;
       body.confirmPassword = pw;
-      const res  = await fetch("/users", {
+      const res  = await apiFetch("/users", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
         body:    JSON.stringify(body)
@@ -428,7 +449,7 @@ let editingAccId = null;
 async function editAcc(id) {
   editingAccId = id;
   try {
-    const res  = await fetch(`/users/${id}`);
+    const res  = await apiFetch(`/users/${id}`);
     const user = await res.json();
     openAccForm(user, id);
   } catch (e) {
@@ -448,7 +469,7 @@ function resetPw(i) {
 async function deleteAcc(id) {
   if (!confirm("Delete this account?")) return;
   try {
-    await fetch(`/users/${id}`, { method: "DELETE" });
+    await apiFetch(`/users/${id}`, { method: "DELETE" });
     showToast("Account deleted.", "danger");
     renderAccountsList();
   } catch (e) {
@@ -628,7 +649,7 @@ document.getElementById("emp-form-el").addEventListener("submit", async function
 
   // ✅ Check against backend instead of localStorage
   try {
-    const res   = await fetch("/users");
+    const res   = await apiFetch("/users");
     const users = await res.json();
     const found = users.find(u => u.email === email);
     if (!found) { err.innerText = "No account with that email."; return; }
@@ -805,7 +826,7 @@ loadFromStorage();
 // Restore session on page reload
 const savedUser = JSON.parse(localStorage.getItem("auth_user"));
 if (savedUser) {
-  setAuthState(true, savedUser);
+  setAuthState(true, { ...savedUser, role: String(savedUser.role || "").toLowerCase() });
 }
 
 handleRouting();

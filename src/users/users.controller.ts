@@ -5,16 +5,20 @@ import Joi from 'joi';
 import { Role } from '../_helpers/role';
 import { validateRequest } from '../_middleware/validateRequest';
 import { userService } from './user.service';
+import { authorize, optionalAuth, selfOrAdmin, signToken, AuthRequest } from '../_middleware/authorize';
 
 const router = Router();
 
 
-router.get('/', getAll);
-router.get('/:id', getById);
-router.post('/', createSchema, create);
-router.put('/:id', updateSchema, update);
-router.delete('/:id', _delete);
+// Public: log in, and sign up (sign-up always creates a regular User unless an Admin is creating the account).
 router.post('/authenticate', authenticateHandler);
+router.post('/', optionalAuth(), createSchema, create);
+
+// Signed in: Admins see everyone; users can only see, edit or delete their own account.
+router.get('/', authorize([Role.Admin]), getAll);
+router.get('/:id', authorize(), selfOrAdmin, getById);
+router.put('/:id', authorize(), selfOrAdmin, updateSchema, update);
+router.delete('/:id', authorize(), selfOrAdmin, _delete);
 
 export default router;
 
@@ -31,13 +35,15 @@ function getById(req: Request, res: Response, next: NextFunction): void {
     .catch(next);
 }
 
-function create(req: Request, res: Response, next: NextFunction): void {
-  userService.create(req.body)
+function create(req: AuthRequest, res: Response, next: NextFunction): void {
+  userService.create(req.body, { asAdmin: req.user?.role === Role.Admin })
     .then(() => res.json({ message: 'User created' }))
     .catch(next);
 }
 
-function update(req: Request, res: Response, next: NextFunction): void {
+function update(req: AuthRequest, res: Response, next: NextFunction): void {
+  // Only Admins can change roles.
+  if (req.user?.role !== Role.Admin) delete req.body.role;
   userService.update(Number(req.params.id), req.body)
     .then(() => res.json({ message: 'User updated' }))
     .catch(next);
@@ -52,7 +58,7 @@ function _delete(req: Request, res: Response, next: NextFunction): void {
 function authenticateHandler(req: Request, res: Response, next: NextFunction): void {
   const { email, password } = req.body;
   userService.authenticate(email, password)
-    .then(user => res.json(user))
+    .then(user => res.json({ ...user, token: signToken(user) }))
     .catch(next);
 }
 
